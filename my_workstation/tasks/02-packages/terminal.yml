@@ -6,7 +6,9 @@
       - tmux
       - mc
       - konsole
+      - mc
       - htop
+      - btop
       - tree
       - bat
     state: latest
