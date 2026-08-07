@@ -85,17 +85,23 @@ get_ip() {
 
 # ==================== ФУНКЦИЯ ДЛЯ ИНФОРМАЦИИ О СИСТЕМЕ ====================
 system_info() {
-    local cpu_load memory_used disk_info uptime_str uptime_color
+    local cpu_load cpu_cores memory_used disk_info uptime_str uptime_color
 
     # CPU load average (1 минута), убираем возможную запятую в конце
     cpu_load=$(uptime | awk -F'load average:' '{print $2}' | awk '{print $1}' | sed 's/,$//')
+    # Количество ядер CPU
+    cpu_cores=$(nproc 2>/dev/null || grep -c '^processor' /proc/cpuinfo 2>/dev/null || echo "?")
 
     # Память в GB с одним знаком после запятой
     memory_used=$(free -m | awk '/^Mem:/ {printf "%.1f/%.1fGB", $3/1024, $2/1024}')
 
-    # Использование корневого раздела (/) в GB (целые числа)
-    disk_info=$(df -B 1G / 2>/dev/null | awk 'NR==2 {print $3 "/" $2 "GB"}')
-    [ -z "$disk_info" ] && disk_info="N/A"   # на случай ошибки
+    # Использование корневого раздела (/) в GB – ищем строку с точкой монтирования "/"
+    disk_info=$(df -B 1G / 2>/dev/null | awk '$NF == "/" {print $3 "/" $2 "GB"}')
+    if [ -z "$disk_info" ]; then
+        # fallback, если опция -B не поддерживается
+        disk_info=$(df -k / 2>/dev/null | awk '$NF == "/" {printf "%.0f/%.0fGB", $3/1024/1024, $2/1024/1024}')
+    fi
+    [ -z "$disk_info" ] && disk_info="N/A"
 
     uptime_str=$(uptime -p | sed 's/up //')
 
@@ -107,7 +113,8 @@ system_info() {
         uptime_color="${WHITE}"
     fi
 
-    echo -n "${BRIGHT_CYAN}CPU${SGR0}:${BOLD}${YELLOW}${cpu_load}${SGR0} "
+    # Вывод: CPU нагрузка/количество ядер (заглавная C)
+    echo -n "${BRIGHT_CYAN}CPU${SGR0}:${BOLD}${YELLOW}${cpu_load}/${cpu_cores}C${SGR0} "
     echo -n "${BRIGHT_CYAN}MEM${SGR0}:${BOLD}${YELLOW}${memory_used}${SGR0} "
     echo -n "${BRIGHT_CYAN}DISK${SGR0}:${BOLD}${YELLOW}${disk_info}${SGR0} "
     echo -n "${BRIGHT_CYAN}UPTIME${SGR0}:${BOLD}${uptime_color}${uptime_str}${SGR0}"
