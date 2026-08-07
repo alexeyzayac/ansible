@@ -1,41 +1,64 @@
-# ~/.bashrc: исполняется bash(1) для не-логинных сессий.
+# ============================================================
+# .bashrc
+# ============================================================
 
-# Если запущен не интерактивно, ничего не делать
-case $- in
-    *i*) ;;
-      *) return;;
-esac
+# Если не интерактивно — выход
+case $- in *i*) ;; *) return ;; esac
 
+# ==================== ОСНОВНЫЕ ПЕРЕМЕННЫЕ ====================
 CDPATH=".:~"
 
 # ==================== НАСТРОЙКИ ИСТОРИИ ====================
-# не сохранять повторяющиеся команды и команды начинающиеся с пробела
 HISTCONTROL=ignoreboth:erasedups
-# добавлять в файл истории, а не перезаписывать
 shopt -s histappend
-# увеличить размер истории
 HISTSIZE=10000
 HISTFILESIZE=20000
-# добавить временные метки к истории
 HISTTIMEFORMAT="%d/%m/%y %T "
-# не записывать некоторые команды в историю
 export HISTIGNORE="&:ls:[bf]g:exit:shutdown*:halt*:poweroff*"
 
 # ==================== НАСТРОЙКИ ОКРУЖЕНИЯ ====================
-# проверять размер окна после каждой команды
-shopt -s checkwinsize
-# исправлять опечатки в путях
-shopt -s cdspell
-# включить сопоставление с шаблоном **
-shopt -s globstar
-# автоматически переходить в каталог при вводе пути
-shopt -s autocd
+shopt -s checkwinsize cdspell globstar autocd
 
-# ==================== ЦВЕТНОЙ ВЫВОД ====================
-# включить цветную поддержку ls и других утилит
+# ==================== ЦВЕТА (через tput) ====================
+if [ -x /usr/bin/tput ] && tput setaf 1 >/dev/null 2>&1; then
+    # Стили
+    BOLD=$(tput bold)
+    DIM=$(tput dim)
+    REV=$(tput rev)
+    SMUL=$(tput smul)
+    RMUL=$(tput rmul)
+    SGR0=$(tput sgr0)
+
+    # Цвета текста (foreground)
+    BLACK=$(tput setaf 0)
+    RED=$(tput setaf 1)
+    GREEN=$(tput setaf 2)
+    YELLOW=$(tput setaf 3)
+    BLUE=$(tput setaf 4)
+    MAGENTA=$(tput setaf 5)
+    CYAN=$(tput setaf 6)
+    WHITE=$(tput setaf 7)
+
+    # Цвета фона (background)
+    BGBLACK=$(tput setab 0)
+    BGRED=$(tput setab 1)
+    BGGREEN=$(tput setab 2)
+    BGYELLOW=$(tput setab 3)
+    BGBLUE=$(tput setab 4)
+    BGMAGENTA=$(tput setab 5)
+    BGCYAN=$(tput setab 6)
+    BGWHITE=$(tput setab 7)
+else
+    # fallback, если tput нет
+    BOLD='' DIM='' REV='' SMUL='' RMUL='' SGR0=''
+    BLACK='' RED='' GREEN='' YELLOW='' BLUE='' MAGENTA='' CYAN='' WHITE=''
+    BGBLACK='' BGRED='' BGGREEN='' BGYELLOW='' BGBLUE='' BGMAGENTA='' BGCYAN='' BGWHITE=''
+fi
+
+# ==================== ЦВЕТНОЙ ВЫВОД (dircolors) ====================
 if [ -x /usr/bin/dircolors ]; then
     test -r ~/.dircolors && eval "$(dircolors -b ~/.dircolors)" || eval "$(dircolors -b)"
-    alias ls='ls --color=auto'
+    alias ls='ls --color=auto -h'
     alias dir='dir --color=auto'
     alias vdir='vdir --color=auto'
     alias grep='grep --color=auto'
@@ -45,72 +68,100 @@ if [ -x /usr/bin/dircolors ]; then
     alias ip='ip -color=auto'
 fi
 
-# цветные предупреждения и ошибки GCC
 export GCC_COLORS='error=01;31:warning=01;35:note=01;36:caret=01;32:locus=01:quote=01'
 
 # ==================== НАСТРОЙКА ПРОМПТА ====================
-# установить переменную для chroot
+# chroot
 if [ -z "${debian_chroot:-}" ] && [ -r /etc/debian_chroot ]; then
     debian_chroot=$(cat /etc/debian_chroot)
 fi
 
-# определить поддержку цвета
+# Определяем поддержку цвета
 case "$TERM" in
-    xterm-color|*-256color) color_prompt=yes;;
+    xterm-color|*-256color) color_prompt=yes ;;
 esac
-
-# принудительно включить цветной промпт если запрошено
-if [ -n "$force_color_prompt" ]; then
-    if [ -x /usr/bin/tput ] && tput setaf 1 >&/dev/null; then
-        color_prompt=yes
-    else
-        color_prompt=
-    fi
+if [ -n "$force_color_prompt" ] && [ -x /usr/bin/tput ] && tput setaf 1 >/dev/null 2>&1; then
+    color_prompt=yes
 fi
 
-# Функция для отображения ветки Git
-parse_git_branch() {
-    git branch 2> /dev/null | sed -e '/^[^*]/d' -e 's/* \(.*\)/ (\1)/'
-}
-
-# Установить промпт с информацией о ветке Git
 if [ "$color_prompt" = yes ]; then
-    PS1='${debian_chroot:+($debian_chroot)}\[\033[01;32m\]\u@\h\[\033[00m\]:\[\033[01;34m\]\w\[\033[01;33m\]$(parse_git_branch)\[\033[00m\]\$ '
-else
-    PS1='${debian_chroot:+($debian_chroot)}\u@\h:\w$(parse_git_branch)\$ '
-fi
-unset color_prompt force_color_prompt
+    # Вспомогательные переменные с правильным обрамлением \[...\]
+    c_green="\[${GREEN}\]"
+    c_red="\[${RED}\]"
+    c_yellow="\[${YELLOW}\]"   # золотой для ветки Git
+    c_cyan="\[${CYAN}\]"
+    c_bold="\[${BOLD}\]"
+    c_dim="\[${DIM}\]"
+    c_sgr0="\[${SGR0}\]"
 
-# Если это xterm, установить заголовок в user@host:dir
-case "$TERM" in
-xterm*|rxvt*)
-    PS1="\[\e]0;${debian_chroot:+($debian_chroot)}\u@\h: \w\a\]$PS1"
-    ;;
-*)
-    ;;
-esac
+    # Функция, собирающая промпт перед каждым отображением
+    prompt_command() {
+        local exit_code=$?
+
+        # Получаем ветку Git и статус
+        local git_branch=$(git branch --show-current 2>/dev/null)
+        local git_status_text=""
+        if [ -n "$git_branch" ]; then
+            local status_symbol
+            if [ -z "$(git status --porcelain 2>/dev/null)" ]; then
+                status_symbol="${c_green}✔${c_sgr0}"
+            else
+                status_symbol="${c_red}✘${c_sgr0}"
+            fi
+            git_status_text=" ${c_yellow}${git_branch}${c_sgr0} ${status_symbol}"
+        fi
+
+        # Цвет для символа $ (или #) в зависимости от кода возврата
+        local dollar_color
+        if [ $exit_code -eq 0 ]; then
+            dollar_color="${c_green}"
+        else
+            dollar_color="${c_red}"
+        fi
+
+        # Первая строка: время, пользователь@хост, путь, Git-информация
+        local line1="${c_dim}\t${c_sgr0} ${c_bold}${c_green}\u@\h${c_sgr0}:${c_cyan}\w${c_sgr0}${git_status_text}"
+
+        # Вторая строка: цветной $ (или #) и пробел
+        local line2="${c_bold}${dollar_color}\$${c_sgr0} "
+
+        # Формируем PS1 с пустой строкой перед приглашением
+        PS1="\n${line1}\n${line2}"
+
+        # Добавляем заголовок окна для xterm (если нужно)
+        case "$TERM" in
+        xterm*|rxvt*)
+            PS1="\[\e]0;${debian_chroot:+($debian_chroot)}\u@\h: \w\a\]${PS1}"
+            ;;
+        esac
+    }
+
+    # Назначаем функцию как команду перед отображением промпта
+    PROMPT_COMMAND=prompt_command
+else
+    # Если цвет не поддерживается — простой промпт
+    PS1='${debian_chroot:+($debian_chroot)}\u@\h:\w\$ '
+fi
+
+unset color_prompt force_color_prompt
+# ==================== КОНЕЦ НАСТРОЙКИ ПРОМПТА ====================
 
 # ==================== АЛИАСЫ ====================
-# алиасы для ls
 alias ll='ls -AlhF --color'
 alias la='ls -A'
 alias l='ls -CF'
-# алиасы для навигации
 alias ..='cd ..'
 alias ...='cd ../..'
 alias ....='cd ../../..'
-# безопасные алиасы
 alias rm='rm -I'
 alias cp='cp -i'
 alias mv='mv -i'
 alias mkdir='mkdir -p'
-# служебные алиасы
 alias c='clear'
 alias dhh='df -h -x tmpfs -x efivarfs'
 alias wget='wget -c'
 alias untar='tar -xzf'
 alias myip='curl http://ipecho.net/plain; echo'
-# алиасы для git
 alias gs='git status'
 alias ga='git add'
 alias gc='git commit'
@@ -119,17 +170,8 @@ alias gpull='git pull'
 alias gl='git log --oneline --graph --decorate'
 
 # ==================== ФУНКЦИИ ====================
-# создать резервную копию файла
-bak() {
-    cp -r "$1" "$1.bak"
-}
-
-# создать и перейти в каталог
-mkcd() {
-    mkdir -p "$1" && cd "$1"
-}
-
-# извлечь любой архив
+bak() { cp -r "$1" "$1.bak"; }
+mkcd() { mkdir -p "$1" && cd "$1"; }
 extract() {
     if [ -f "$1" ]; then
         case "$1" in
@@ -152,42 +194,33 @@ extract() {
 }
 
 # ==================== ЦВЕТНОЙ MAN ====================
-# Цветной вывод man страниц
- export MANROFFOPT='-c'
- export LESS_TERMCAP_mb=$(tput bold; tput setaf 2)
- export LESS_TERMCAP_md=$(tput bold; tput setaf 6)
- export LESS_TERMCAP_me=$(tput sgr0)
- export LESS_TERMCAP_so=$(tput bold; tput setaf 3; tput setab 4)
- export LESS_TERMCAP_se=$(tput rmso; tput sgr0)
- export LESS_TERMCAP_us=$(tput smul; tput bold; tput setaf 7)
- export LESS_TERMCAP_ue=$(tput rmul; tput sgr0)
- export LESS_TERMCAP_mr=$(tput rev)
- export LESS_TERMCAP_mh=$(tput dim)
+export MANROFFOPT='-c'
+export LESS_TERMCAP_mb=$(tput bold; tput setaf 2)   # мигание – зелёный
+export LESS_TERMCAP_md=$(tput bold; tput setaf 2)   # жирный – зелёный
+export LESS_TERMCAP_me=$(tput sgr0)
+export LESS_TERMCAP_so=$(tput bold; tput setaf 0; tput setab 2)  # выделение – чёрный на зелёном
+export LESS_TERMCAP_se=$(tput rmso; tput sgr0)
+export LESS_TERMCAP_us=$(tput smul; tput bold; tput setaf 7)      # подчёркнутый – белый жирный
+export LESS_TERMCAP_ue=$(tput rmul; tput sgr0)
+export LESS_TERMCAP_mr=$(tput rev)
+export LESS_TERMCAP_mh=$(tput dim; tput setaf 8)   # тусклый – серый
 
 # ==================== АВТОДОПОЛНЕНИЕ ====================
-# включить программируемое дополнение
 if ! shopt -oq posix; then
-  if [ -f /usr/share/bash-completion/bash_completion ]; then
-    . /usr/share/bash-completion/bash_completion
-  elif [ -f /etc/bash_completion ]; then
-    . /etc/bash_completion
-  fi
+    if [ -f /usr/share/bash-completion/bash_completion ]; then
+        . /usr/share/bash-completion/bash_completion
+    elif [ -f /etc/bash_completion ]; then
+        . /etc/bash_completion
+    fi
 fi
 
 # ==================== ЛОКАЛЬНЫЕ НАСТРОЙКИ ====================
-# загрузить локальные алиасы и функции
-if [ -f ~/.bash_aliases ]; then
-    . ~/.bash_aliases
-fi
-
-if [ -f ~/.bash_functions ]; then
-    . ~/.bash_functions
-fi
-
-if [ -f ~/.bashrc_local ]; then
-    . ~/.bashrc_local
-fi
+[ -f ~/.bash_aliases ] && . ~/.bash_aliases
+[ -f ~/.bash_functions ] && . ~/.bash_functions
+[ -f ~/.bashrc_local ] && . ~/.bashrc_local
 
 # ==================== УВЕДОМЛЕНИЯ ====================
-# алиас для уведомлений о долгих командах
 alias alert='notify-send --urgency=low -i "$([ $? = 0 ] && echo terminal || echo error)" "$(history|tail -n1|sed -e '\''s/^\s*[0-9]\+\s*//;s/[;&|]\s*alert$//'\'')"'
+
+# ==================== PATH ====================
+export PATH="$PATH:/home/user-host/.local/bin"
