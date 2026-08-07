@@ -83,16 +83,24 @@ get_ip() {
     fi
 }
 
-# ==================== ФУНКЦИЯ ДЛЯ ИНФОРМАЦИИ О СИСТЕМЕ (без IP) ====================
+# ==================== ФУНКЦИЯ ДЛЯ ИНФОРМАЦИИ О СИСТЕМЕ ====================
 system_info() {
-    local cpu_load memory_used uptime_str
+    local cpu_load memory_used uptime_str uptime_color
     cpu_load=$(uptime | awk -F'load average:' '{print $2}' | awk '{print $1}')
     memory_used=$(free -m | awk '/^Mem:/ {printf "%s/%sMB", $3, $2}')
     uptime_str=$(uptime -p | sed 's/up //')
-    
+
+    # Получаем uptime в секундах (целое число)
+    local uptime_seconds=$(awk '{print int($1)}' /proc/uptime 2>/dev/null)
+    if [ -n "$uptime_seconds" ] && [ "$uptime_seconds" -gt 172800 ]; then
+        uptime_color="${BRIGHT_RED}"          # красный, если > 2 дней
+    else
+        uptime_color="${WHITE}"               # обычный белый
+    fi
+
     echo -n "${BRIGHT_CYAN}CPU${SGR0}:${BOLD}${YELLOW}${cpu_load}${SGR0} "
     echo -n "${BRIGHT_CYAN}MEM${SGR0}:${BOLD}${YELLOW}${memory_used}${SGR0} "
-    echo -n "${BRIGHT_CYAN}UPTIME${SGR0}:${BOLD}${WHITE}${uptime_str}${SGR0}"
+    echo -n "${BRIGHT_CYAN}UPTIME${SGR0}:${BOLD}${uptime_color}${uptime_str}${SGR0}"
 }
 
 # ==================== ФУНКЦИЯ ДЛЯ СТАТУСА GIT ====================
