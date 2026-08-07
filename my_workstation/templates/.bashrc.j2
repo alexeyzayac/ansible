@@ -1,5 +1,5 @@
 # ============================================================
-# .bashrc
+# .bashrc — киберпанк-стиль + screenfetch (только при логине)
 # ============================================================
 
 # Если не интерактивно — выход
@@ -21,15 +21,13 @@ shopt -s checkwinsize cdspell globstar autocd
 
 # ==================== ЦВЕТА (через tput) ====================
 if [ -x /usr/bin/tput ] && tput setaf 1 >/dev/null 2>&1; then
-    # Стили
     BOLD=$(tput bold)
     DIM=$(tput dim)
     REV=$(tput rev)
     SMUL=$(tput smul)
     RMUL=$(tput rmul)
     SGR0=$(tput sgr0)
-
-    # Цвета текста (foreground)
+    
     BLACK=$(tput setaf 0)
     RED=$(tput setaf 1)
     GREEN=$(tput setaf 2)
@@ -38,8 +36,13 @@ if [ -x /usr/bin/tput ] && tput setaf 1 >/dev/null 2>&1; then
     MAGENTA=$(tput setaf 5)
     CYAN=$(tput setaf 6)
     WHITE=$(tput setaf 7)
-
-    # Цвета фона (background)
+    
+    BRIGHT_MAGENTA="${BOLD}${MAGENTA}"
+    BRIGHT_CYAN="${BOLD}${CYAN}"
+    BRIGHT_GREEN="${BOLD}${GREEN}"
+    BRIGHT_YELLOW="${BOLD}${YELLOW}"
+    BRIGHT_RED="${BOLD}${RED}"
+    
     BGBLACK=$(tput setab 0)
     BGRED=$(tput setab 1)
     BGGREEN=$(tput setab 2)
@@ -49,9 +52,9 @@ if [ -x /usr/bin/tput ] && tput setaf 1 >/dev/null 2>&1; then
     BGCYAN=$(tput setab 6)
     BGWHITE=$(tput setab 7)
 else
-    # fallback, если tput нет
     BOLD='' DIM='' REV='' SMUL='' RMUL='' SGR0=''
     BLACK='' RED='' GREEN='' YELLOW='' BLUE='' MAGENTA='' CYAN='' WHITE=''
+    BRIGHT_MAGENTA='' BRIGHT_CYAN='' BRIGHT_GREEN='' BRIGHT_YELLOW='' BRIGHT_RED=''
     BGBLACK='' BGRED='' BGGREEN='' BGYELLOW='' BGBLUE='' BGMAGENTA='' BGCYAN='' BGWHITE=''
 fi
 
@@ -70,13 +73,47 @@ fi
 
 export GCC_COLORS='error=01;31:warning=01;35:note=01;36:caret=01;32:locus=01:quote=01'
 
+# ==================== ФУНКЦИЯ ДЛЯ ПОЛУЧЕНИЯ IP ====================
+get_ip() {
+    local ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+    if [ -n "$ip" ]; then
+        echo "$ip"
+    else
+        echo "unknown"
+    fi
+}
+
+# ==================== ФУНКЦИЯ ДЛЯ ИНФОРМАЦИИ О СИСТЕМЕ (без IP) ====================
+system_info() {
+    local cpu_load memory_used uptime_str
+    cpu_load=$(uptime | awk -F'load average:' '{print $2}' | awk '{print $1}')
+    memory_used=$(free -m | awk '/^Mem:/ {printf "%s/%sMB", $3, $2}')
+    uptime_str=$(uptime -p | sed 's/up //')
+    
+    echo -n "${BRIGHT_CYAN}CPU${SGR0}:${BOLD}${YELLOW}${cpu_load}${SGR0} "
+    echo -n "${BRIGHT_CYAN}MEM${SGR0}:${BOLD}${YELLOW}${memory_used}${SGR0} "
+    echo -n "${BRIGHT_CYAN}UPTIME${SGR0}:${BOLD}${WHITE}${uptime_str}${SGR0}"
+}
+
+# ==================== ФУНКЦИЯ ДЛЯ СТАТУСА GIT ====================
+git_status() {
+    local branch status
+    branch=$(git branch --show-current 2>/dev/null)
+    if [ -n "$branch" ]; then
+        if [ -z "$(git status --porcelain 2>/dev/null)" ]; then
+            status="${BRIGHT_GREEN}✔${SGR0}"
+        else
+            status="${BRIGHT_RED}✘${SGR0}"
+        fi
+        echo -n " ${BRIGHT_YELLOW}⎇ ${branch}${SGR0} ${status}"
+    fi
+}
+
 # ==================== НАСТРОЙКА ПРОМПТА ====================
-# chroot
 if [ -z "${debian_chroot:-}" ] && [ -r /etc/debian_chroot ]; then
     debian_chroot=$(cat /etc/debian_chroot)
 fi
 
-# Определяем поддержку цвета
 case "$TERM" in
     xterm-color|*-256color) color_prompt=yes ;;
 esac
@@ -85,66 +122,57 @@ if [ -n "$force_color_prompt" ] && [ -x /usr/bin/tput ] && tput setaf 1 >/dev/nu
 fi
 
 if [ "$color_prompt" = yes ]; then
-    # Вспомогательные переменные с правильным обрамлением \[...\]
     c_green="\[${GREEN}\]"
     c_red="\[${RED}\]"
-    c_yellow="\[${YELLOW}\]"   # золотой для ветки Git
+    c_yellow="\[${YELLOW}\]"
     c_cyan="\[${CYAN}\]"
+    c_magenta="\[${MAGENTA}\]"
     c_bold="\[${BOLD}\]"
     c_dim="\[${DIM}\]"
     c_sgr0="\[${SGR0}\]"
+    c_bright_magenta="\[${BRIGHT_MAGENTA}\]"
+    c_bright_cyan="\[${BRIGHT_CYAN}\]"
+    c_bright_green="\[${BRIGHT_GREEN}\]"
+    c_bright_yellow="\[${BRIGHT_YELLOW}\]"
+    c_bright_red="\[${BRIGHT_RED}\]"
 
-    # Функция, собирающая промпт перед каждым отображением
     prompt_command() {
         local exit_code=$?
-
-        # Получаем ветку Git и статус
-        local git_branch=$(git branch --show-current 2>/dev/null)
-        local git_status_text=""
-        if [ -n "$git_branch" ]; then
-            local status_symbol
-            if [ -z "$(git status --porcelain 2>/dev/null)" ]; then
-                status_symbol="${c_green}✔${c_sgr0}"
-            else
-                status_symbol="${c_red}✘${c_sgr0}"
-            fi
-            git_status_text=" ${c_yellow}${git_branch}${c_sgr0} ${status_symbol}"
-        fi
-
-        # Цвет для символа $ (или #) в зависимости от кода возврата
+        local ip=$(get_ip)
+        local sys_info="$(system_info)"
+        local git_info="$(git_status)"
         local dollar_color
         if [ $exit_code -eq 0 ]; then
-            dollar_color="${c_green}"
+            dollar_color="${c_bright_green}"
         else
-            dollar_color="${c_red}"
+            dollar_color="${c_bright_red}"
         fi
-
-        # Первая строка: время, пользователь@хост, путь, Git-информация
-        local line1="${c_dim}\t${c_sgr0} ${c_bold}${c_green}\u@\h${c_sgr0}:${c_cyan}\w${c_sgr0}${git_status_text}"
-
-        # Вторая строка: цветной $ (или #) и пробел
-        local line2="${c_bold}${dollar_color}\$${c_sgr0} "
-
-        # Формируем PS1 с пустой строкой перед приглашением
-        PS1="\n${line1}\n${line2}"
-
-        # Добавляем заголовок окна для xterm (если нужно)
+        
+        # Определяем символ приглашения: # для root, иначе $
+        local prompt_symbol='$'
+        if [ $(id -u) -eq 0 ]; then
+            prompt_symbol='#'
+        fi
+        
+        local line1="${c_dim}\t${c_sgr0} ${c_bold}${c_bright_green}\u@\h${c_sgr0} ${c_bright_cyan}IP:${c_bold}${c_bright_yellow}${ip}${c_sgr0}:${c_bright_cyan}\w${c_sgr0}${git_info}"
+        local line2="${c_bright_magenta}▶${c_sgr0} ${sys_info}"
+        local line3="${c_bold}${dollar_color}${prompt_symbol}${c_sgr0} "
+        
+        PS1="\n${line1}\n${line2}\n${line3}"
+        
         case "$TERM" in
         xterm*|rxvt*)
             PS1="\[\e]0;${debian_chroot:+($debian_chroot)}\u@\h: \w\a\]${PS1}"
             ;;
         esac
     }
-
-    # Назначаем функцию как команду перед отображением промпта
+    
     PROMPT_COMMAND=prompt_command
 else
-    # Если цвет не поддерживается — простой промпт
     PS1='${debian_chroot:+($debian_chroot)}\u@\h:\w\$ '
 fi
 
 unset color_prompt force_color_prompt
-# ==================== КОНЕЦ НАСТРОЙКИ ПРОМПТА ====================
 
 # ==================== АЛИАСЫ ====================
 alias ll='ls -AlhF --color'
@@ -195,15 +223,15 @@ extract() {
 
 # ==================== ЦВЕТНОЙ MAN ====================
 export MANROFFOPT='-c'
-export LESS_TERMCAP_mb=$(tput bold; tput setaf 2)   # мигание – зелёный
-export LESS_TERMCAP_md=$(tput bold; tput setaf 2)   # жирный – зелёный
+export LESS_TERMCAP_mb=$(tput bold; tput setaf 2)
+export LESS_TERMCAP_md=$(tput bold; tput setaf 2)
 export LESS_TERMCAP_me=$(tput sgr0)
-export LESS_TERMCAP_so=$(tput bold; tput setaf 0; tput setab 2)  # выделение – чёрный на зелёном
+export LESS_TERMCAP_so=$(tput bold; tput setaf 0; tput setab 2)
 export LESS_TERMCAP_se=$(tput rmso; tput sgr0)
-export LESS_TERMCAP_us=$(tput smul; tput bold; tput setaf 7)      # подчёркнутый – белый жирный
+export LESS_TERMCAP_us=$(tput smul; tput bold; tput setaf 7)
 export LESS_TERMCAP_ue=$(tput rmul; tput sgr0)
 export LESS_TERMCAP_mr=$(tput rev)
-export LESS_TERMCAP_mh=$(tput dim; tput setaf 8)   # тусклый – серый
+export LESS_TERMCAP_mh=$(tput dim; tput setaf 8)
 
 # ==================== АВТОДОПОЛНЕНИЕ ====================
 if ! shopt -oq posix; then
@@ -219,8 +247,15 @@ fi
 [ -f ~/.bash_functions ] && . ~/.bash_functions
 [ -f ~/.bashrc_local ] && . ~/.bashrc_local
 
+# ==================== SCREENFETCH ====================
+# Выполняется только один раз в самой первой оболочке (SHLVL=1)
+if [ -z "$SCREENFETCH_ALREADY_RUN" ] && [ "$SHLVL" -eq 1 ] && command -v screenfetch >/dev/null 2>&1; then
+    screenfetch
+    export SCREENFETCH_ALREADY_RUN=1
+fi
+
 # ==================== УВЕДОМЛЕНИЯ ====================
 alias alert='notify-send --urgency=low -i "$([ $? = 0 ] && echo terminal || echo error)" "$(history|tail -n1|sed -e '\''s/^\s*[0-9]\+\s*//;s/[;&|]\s*alert$//'\'')"'
 
 # ==================== PATH ====================
-export PATH="$PATH:/home/user-host/.local/bin"
+export PATH="$PATH:/home/user-host/.local/bin"c_bold
