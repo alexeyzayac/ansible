@@ -85,27 +85,28 @@ get_ip() {
 
 # ==================== ФУНКЦИЯ ДЛЯ ИНФОРМАЦИИ О СИСТЕМЕ ====================
 system_info() {
-    local cpu_load cpu_cores memory_used disk_info uptime_str uptime_color
+    local cpu_load cpu_cores memory_used memory_percent disk_used disk_percent uptime_str uptime_color
+    local cpu_color mem_color disk_color
 
     # CPU load average (1 минута), убираем возможную запятую в конце
     cpu_load=$(uptime | awk -F'load average:' '{print $2}' | awk '{print $1}' | sed 's/,$//')
-    # Количество ядер CPU
     cpu_cores=$(nproc 2>/dev/null || grep -c '^processor' /proc/cpuinfo 2>/dev/null || echo "?")
 
-    # Память в GB с одним знаком после запятой
+    # Память в GB и процент использования
     memory_used=$(free -m | awk '/^Mem:/ {printf "%.1f/%.1fGB", $3/1024, $2/1024}')
+    memory_percent=$(free | awk '/^Mem:/ {printf "%.0f", $3/$2 * 100}')
 
-    # Использование корневого раздела (/) в GB – ищем строку с точкой монтирования "/"
-    disk_info=$(df -B 1G / 2>/dev/null | awk '$NF == "/" {print $3 "/" $2 "GB"}')
-    if [ -z "$disk_info" ]; then
-        # fallback, если опция -B не поддерживается
-        disk_info=$(df -k / 2>/dev/null | awk '$NF == "/" {printf "%.0f/%.0fGB", $3/1024/1024, $2/1024/1024}')
+    # Диск: корневой раздел (/)
+    disk_used=$(df -B 1G / 2>/dev/null | awk '$NF == "/" {print $3 "/" $2 "GB"}')
+    if [ -z "$disk_used" ]; then
+        disk_used=$(df -k / 2>/dev/null | awk '$NF == "/" {printf "%.0f/%.0fGB", $3/1024/1024, $2/1024/1024}')
     fi
-    [ -z "$disk_info" ] && disk_info="N/A"
+    [ -z "$disk_used" ] && disk_used="N/A"
+    disk_percent=$(df / | awk 'NR==2 {print $5}' | tr -d '%')
 
     uptime_str=$(uptime -p | sed 's/up //')
 
-    # Цвет UPTIME: красный, если > 2 дней (172800 секунд)
+    # UPTIME: красный, если > 2 дней
     local uptime_seconds=$(awk '{print int($1)}' /proc/uptime 2>/dev/null)
     if [ -n "$uptime_seconds" ] && [ "$uptime_seconds" -gt 172800 ]; then
         uptime_color="${BRIGHT_RED}"
@@ -113,24 +114,43 @@ system_info() {
         uptime_color="${WHITE}"
     fi
 
-    # Вывод: CPU нагрузка/количество ядер (заглавная C)
-    echo -n "${BRIGHT_CYAN}CPU${SGR0}:${BOLD}${YELLOW}${cpu_load}/${cpu_cores}C${SGR0} "
-    echo -n "${BRIGHT_CYAN}MEM${SGR0}:${BOLD}${YELLOW}${memory_used}${SGR0} "
-    echo -n "${BRIGHT_CYAN}DISK${SGR0}:${BOLD}${YELLOW}${disk_info}${SGR0} "
+    # Определяем цвета для CPU, MEM, DISK (красный при >80%)
+    if [ "$cpu_cores" != "?" ] && [ -n "$cpu_load" ] && [ "$(echo "$cpu_load > 0.8 * $cpu_cores" | bc -l 2>/dev/null)" = "1" ]; then
+        cpu_color="${BRIGHT_RED}"
+    else
+        cpu_color="${WHITE}"
+    fi
+
+    if [ -n "$memory_percent" ] && [ "$memory_percent" -gt 80 ]; then
+        mem_color="${BRIGHT_RED}"
+    else
+        mem_color="${WHITE}"
+    fi
+
+    if [ -n "$disk_percent" ] && [ "$disk_percent" -gt 80 ]; then
+        disk_color="${BRIGHT_RED}"
+    else
+        disk_color="${WHITE}"
+    fi
+
+    # Вывод с динамическими цветами
+    echo -n "${BRIGHT_CYAN}CPU${SGR0}:${BOLD}${cpu_color}${cpu_load}/${cpu_cores}C${SGR0} "
+    echo -n "${BRIGHT_CYAN}MEM${SGR0}:${BOLD}${mem_color}${memory_used}${SGR0} "
+    echo -n "${BRIGHT_CYAN}DISK${SGR0}:${BOLD}${disk_color}${disk_used}${SGR0} "
     echo -n "${BRIGHT_CYAN}UPTIME${SGR0}:${BOLD}${uptime_color}${uptime_str}${SGR0}"
 }
 
-# ==================== ФУНКЦИЯ ДЛЯ СТАТУСА GIT ====================
+# ==================== ФУНКЦИЯ ДЛЯ СТАТУСА GIT (без спецсимволов) ====================
 git_status() {
     local branch status
     branch=$(git branch --show-current 2>/dev/null)
     if [ -n "$branch" ]; then
         if [ -z "$(git status --porcelain 2>/dev/null)" ]; then
-            status="${BRIGHT_GREEN}✔${SGR0}"
+            status="${BRIGHT_GREEN}✓${SGR0}"    # или можно '+' вместо ✓
         else
-            status="${BRIGHT_RED}✘${SGR0}"
+            status="${BRIGHT_RED}✗${SGR0}"      # или '-' вместо ✗
         fi
-        echo -n " ${BRIGHT_YELLOW}⎇ ${branch}${SGR0} ${status}"
+        echo -n " ${BRIGHT_YELLOW}[${branch}]${SGR0} ${status}"
     fi
 }
 
@@ -160,6 +180,7 @@ if [ "$color_prompt" = yes ]; then
     c_bright_green="\[${BRIGHT_GREEN}\]"
     c_bright_yellow="\[${BRIGHT_YELLOW}\]"
     c_bright_red="\[${BRIGHT_RED}\]"
+    c_white="\[${WHITE}\]"
 
     prompt_command() {
         local exit_code=$?
@@ -173,13 +194,12 @@ if [ "$color_prompt" = yes ]; then
             dollar_color="${c_bright_red}"
         fi
         
-        # Определяем символ приглашения: # для root, иначе $
         local prompt_symbol='$'
         if [ $(id -u) -eq 0 ]; then
             prompt_symbol='#'
         fi
         
-        local line1="${c_dim}\t${c_sgr0} ${c_bold}${c_bright_green}\u@\h${c_sgr0} ${c_bright_cyan}IP:${c_bold}${c_bright_yellow}${ip}${c_sgr0}:${c_bright_cyan}\w${c_sgr0}${git_info}"
+        local line1="${c_dim}\t${c_sgr0} ${c_bold}${c_bright_green}\u@\h${c_sgr0} ${c_bright_cyan}IP:${c_bold}${c_bright_magenta}${ip}${c_sgr0}:${c_bright_cyan}\w${c_sgr0}${git_info}"
         local line2="${c_bright_magenta}▶${c_sgr0} ${sys_info}"
         local line3="${c_bold}${dollar_color}${prompt_symbol}${c_sgr0} "
         
@@ -273,7 +293,6 @@ fi
 [ -f ~/.bashrc_local ] && . ~/.bashrc_local
 
 # ==================== ИНФОРМАЦИЯ О СИСТЕМЕ ПРИ ЛОГИНЕ ====================
-# Выполняется только один раз в самой первой оболочке (SHLVL=1)
 if [ -z "$SCREENFETCH_ALREADY_RUN" ] && [ "$SHLVL" -eq 1 ]; then
     if command -v screenfetch >/dev/null 2>&1; then
         screenfetch
