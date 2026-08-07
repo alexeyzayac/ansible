@@ -85,21 +85,31 @@ get_ip() {
 
 # ==================== ФУНКЦИЯ ДЛЯ ИНФОРМАЦИИ О СИСТЕМЕ ====================
 system_info() {
-    local cpu_load memory_used uptime_str uptime_color
-    cpu_load=$(uptime | awk -F'load average:' '{print $2}' | awk '{print $1}')
-    memory_used=$(free -m | awk '/^Mem:/ {printf "%s/%sMB", $3, $2}')
+    local cpu_load memory_used disk_info uptime_str uptime_color
+
+    # CPU load average (1 минута), убираем возможную запятую в конце
+    cpu_load=$(uptime | awk -F'load average:' '{print $2}' | awk '{print $1}' | sed 's/,$//')
+
+    # Память в GB с одним знаком после запятой
+    memory_used=$(free -m | awk '/^Mem:/ {printf "%.1f/%.1fGB", $3/1024, $2/1024}')
+
+    # Использование корневого раздела (/) в GB (целые числа)
+    disk_info=$(df -B 1G / 2>/dev/null | awk 'NR==2 {print $3 "/" $2 "GB"}')
+    [ -z "$disk_info" ] && disk_info="N/A"   # на случай ошибки
+
     uptime_str=$(uptime -p | sed 's/up //')
 
-    # Получаем uptime в секундах (целое число)
+    # Цвет UPTIME: красный, если > 2 дней (172800 секунд)
     local uptime_seconds=$(awk '{print int($1)}' /proc/uptime 2>/dev/null)
     if [ -n "$uptime_seconds" ] && [ "$uptime_seconds" -gt 172800 ]; then
-        uptime_color="${BRIGHT_RED}"          # красный, если > 2 дней
+        uptime_color="${BRIGHT_RED}"
     else
-        uptime_color="${WHITE}"               # обычный белый
+        uptime_color="${WHITE}"
     fi
 
     echo -n "${BRIGHT_CYAN}CPU${SGR0}:${BOLD}${YELLOW}${cpu_load}${SGR0} "
     echo -n "${BRIGHT_CYAN}MEM${SGR0}:${BOLD}${YELLOW}${memory_used}${SGR0} "
+    echo -n "${BRIGHT_CYAN}DISK${SGR0}:${BOLD}${YELLOW}${disk_info}${SGR0} "
     echo -n "${BRIGHT_CYAN}UPTIME${SGR0}:${BOLD}${uptime_color}${uptime_str}${SGR0}"
 }
 
@@ -255,15 +265,20 @@ fi
 [ -f ~/.bash_functions ] && . ~/.bash_functions
 [ -f ~/.bashrc_local ] && . ~/.bashrc_local
 
-# ==================== SCREENFETCH ====================
+# ==================== ИНФОРМАЦИЯ О СИСТЕМЕ ПРИ ЛОГИНЕ ====================
 # Выполняется только один раз в самой первой оболочке (SHLVL=1)
-if [ -z "$SCREENFETCH_ALREADY_RUN" ] && [ "$SHLVL" -eq 1 ] && command -v screenfetch >/dev/null 2>&1; then
-    screenfetch
-    export SCREENFETCH_ALREADY_RUN=1
+if [ -z "$SCREENFETCH_ALREADY_RUN" ] && [ "$SHLVL" -eq 1 ]; then
+    if command -v screenfetch >/dev/null 2>&1; then
+        screenfetch
+        export SCREENFETCH_ALREADY_RUN=1
+    elif command -v hostnamectl >/dev/null 2>&1; then
+        hostnamectl
+        export SCREENFETCH_ALREADY_RUN=1
+    fi
 fi
 
 # ==================== УВЕДОМЛЕНИЯ ====================
 alias alert='notify-send --urgency=low -i "$([ $? = 0 ] && echo terminal || echo error)" "$(history|tail -n1|sed -e '\''s/^\s*[0-9]\+\s*//;s/[;&|]\s*alert$//'\'')"'
 
 # ==================== PATH ====================
-export PATH="$PATH:/home/user-host/.local/bin"c_bold
+export PATH="$PATH:/home/user-host/.local/bin"
