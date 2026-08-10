@@ -15,7 +15,20 @@
     group: "{{ item.0.path | basename }}"
     mode: '0644'
     backup: true
-  loop: "{{ found_homes.files | product(['.bashrc', '.nanorc', '.vimrc']) | list }}"
+  loop: "{{ found_homes.files | product(['.bashrc', '.nanorc', '.vimrc', '.bash_logout']) | list }}"
   when: found_homes.files | length > 0
+
+- name: Скопировать .terraformrc в каждую домашнюю папку пользователя
+  ansible.builtin.template:
+    src: .terraformrc.j2
+    dest: "{{ item.path }}/.terraformrc"
+    owner: "{{ item.path | basename }}"
+    group: "{{ item.path | basename }}"
+    mode: '0644'
+    backup: true
+  loop: "{{ found_homes.files }}"
+  when: found_homes.files | length > 0
+  vars:
+    user_name: "{{ item.path | basename }}"
 
 ...

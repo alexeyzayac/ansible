@@ -47,5 +47,21 @@
     owner: root
     group: root
     mode: '0644'
-    
+
+- name: Копировать .bash_logout в skel
+  ansible.builtin.template:
+    src: .bash_logout.j2
+    dest: "/etc/skel/.bash_logout"
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Копировать .bash_logout для root
+  ansible.builtin.template:
+    src: .bash_logout.j2
+    dest: "/root/.bash_logout"
+    owner: root
+    group: root
+    mode: '0644'
+
 ...

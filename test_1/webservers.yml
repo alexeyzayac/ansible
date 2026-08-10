@@ -1,0 +1,84 @@
+---
+
+- name: конфигурация веб-сервера для nginx и TLS
+  hosts: webservers
+  become: true
+  gather_facts: true
+
+  vars:
+    tls_dir: /etc/nginx/ssl/
+    key_file: nginx.key
+    cert_file: nginx.crt
+    conf_file: /etc/nginx/sites-available/default
+    server_name: localhost
+
+  handlers:
+    - name: restart nginx
+      ansible.builtin.service: 
+        name: nginx
+        state: restarted
+
+  tasks:
+    - name: установка nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+
+    - name: запустить и включить nginx
+      ansible.builtin.service: 
+        name: nginx
+        state: started
+        enabled: true
+
+    - name: создание директория для TLS сертификатов
+      ansible.builtin.file:
+        path: "{{ tls_dir }}"
+        state: directory
+        mode: '0750'
+
+    - name: копирование TLS сертификатов
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "{{ tls_dir }}"
+      loop:
+        - "{{ key_file }}"
+        - "{{ cert_file }}"
+      notify: restart nginx
+
+    - name: копирование nginx файла
+      ansible.builtin.template:
+        src: nginx.conf.j2
+        dest: "{{ conf_file }}"
+        mode: '0644'
+      notify: restart nginx
+
+    - name: enabled конфигурация
+      ansible.builtin.file:
+        src: "{{ conf_file }}"
+        dest: /etc/nginx/sites-enabled/default
+        state: link
+
+    - name: копирование index.html
+      ansible.builtin.template:
+        src: index.html.j2
+        dest: /usr/share/nginx/html/index.html
+        mode: '0644'
+      notify: restart nginx
+
+    - name: перезапуск nginx
+      ansible.builtin.meta: flush_handlers
+
+    - name: "тэст: https://localhost:8443/index.html"
+      delegate_to: localhost
+      become: false
+      ansible.builtin.uri:
+        url: 'https://localhost:8443/index.html'
+        validate_certs: false
+        return_content: true
+      register: this
+      failed_when: "'running on ' not in this.content"
+      tags:
+        - test
+
+...
