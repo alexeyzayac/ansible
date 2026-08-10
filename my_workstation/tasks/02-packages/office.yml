@@ -6,6 +6,7 @@
       - okular
       - libreoffice
       - evince
+      - calibre
     state: latest
 
 ...
