@@ -1,18 +1,25 @@
-# ~/.bash_logout: executed by bash(1) when login shell exits.
+# ============================================================
+# .bash_logout
+# ============================================================
 
-# when leaving the console clear the screen to increase privacy
-
+# ==================== ОЧИСТКА ЭКРАНА ====================
 if [ "$SHLVL" = 1 ]; then
+    # Сначала пробуем использовать clear_console (если доступен)
     if [ -x /usr/bin/clear_console ]; then
         /usr/bin/clear_console -q
+    # Иначе пробуем стандартный clear
     elif [ -x /usr/bin/clear ]; then
         /usr/bin/clear
+    # Если ничего нет, используем ANSI-последовательность
     else
-        printf '\033[2J\033[H'  # ANSI-последовательность
+        printf '\033[2J\033[H'   # Очистка всего экрана и сброс курсора в начало
     fi
 fi
 
+# ==================== ЗАВЕРШЕНИЕ SSH-АГЕНТА ====================
 if [ -n "$SSH_AGENT_PID" ] && [ "$SHLVL" = 1 ]; then
-    ssh-add -l &>/dev/null && ssh-add -D  # удалить все ключи
+    # Удаляем все добавленные ключи (если они есть)
+    ssh-add -l &>/dev/null && ssh-add -D  # -D удаляет все ключи
+    # Завершаем работу ssh-agent
     eval $(ssh-agent -k) >/dev/null 2>&1
 fi
