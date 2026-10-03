@@ -2,6 +2,10 @@
 # .bashrc
 # ============================================================
 
+# ==================== PATH ====================
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
+export PATH="$PATH:$HOME/.local/bin"
+
 # Если не интерактивно — выход
 case $- in *i*) ;; *) return ;; esac
 
@@ -226,5 +230,12 @@ fi
 [ -f ~/.bash_functions ] && . ~/.bash_functions
 [ -f ~/.bashrc_local ] && . ~/.bashrc_local
 
-# ==================== PATH ====================
-export PATH="$PATH:/home/user-host/.local/bin"
+# ==================== KUBECTL COMPLETION ====================
+source <(kubectl completion bash)
+
+# ==================== YANDEX CLOUD ====================
+export PATH="$HOME/yandex-cloud/bin:$PATH"
+
+if [ -f "$HOME/yandex-cloud/completion.bash.inc" ]; then
+    source "$HOME/yandex-cloud/completion.bash.inc"
+fi
