@@ -2,7 +2,7 @@
 
 - name: Обновить кэш пакетов APT (Debian/Ubuntu)
   ansible.builtin.apt:
-    update_cache: yes
+    update_cache: true
     cache_valid_time: 3600
     upgrade: full
 

@@ -44,7 +44,7 @@
 
 - name: Обновить кэш apt
   ansible.builtin.apt:
-    update_cache: yes
+    update_cache: true
 
 - name: Установить VirtualBox 7.1
   ansible.builtin.apt:
@@ -55,44 +55,44 @@
   ansible.builtin.systemd:
     name: vboxdrv
     state: started
-    enabled: yes
+    enabled: true
 
 - name: Остановить сервис libvirtd
   ansible.builtin.systemd:
     name: libvirtd
     state: stopped
-    enabled: no   # отключаем автозапуск, чтобы не мешал VirtualBox
+    enabled: false   # отключаем автозапуск, чтобы не мешал VirtualBox
   become: true
-  ignore_errors: yes   # если сервис не установлен, не прерывать
+  ignore_errors: true   # если сервис не установлен, не прерывать
 
 - name: Остановить сокет libvirtd.socket
   ansible.builtin.systemd:
     name: libvirtd.socket
     state: stopped
-    enabled: no
+    enabled: false
   become: true
-  ignore_errors: yes
+  ignore_errors: true
 
 - name: Выгрузить модуль kvm_intel (если загружен)
   community.general.modprobe:
     name: kvm_intel
     state: absent
   become: true
-  ignore_errors: yes
+  ignore_errors: true
 
 - name: Выгрузить модуль kvm_amd (если загружен)
   community.general.modprobe:
     name: kvm_amd
     state: absent
   become: true
-  ignore_errors: yes
+  ignore_errors: true
 
 - name: Выгрузить модуль kvm (если загружен)
   community.general.modprobe:
     name: kvm
     state: absent
   become: true
-  ignore_errors: yes
+  ignore_errors: true
 
 - name: Создать группы libvirt и kvm (если их нет)
   ansible.builtin.group:

@@ -11,6 +11,13 @@
       - mtr
       - tcpdump
       - iperf3
+      - network-manager-l2tp
+      - network-manager-l2tp-gnome
     state: latest
+
+- name: Перезапуск NetworkManager
+  ansible.builtin.service: 
+    name: NetworkManager
+    state: restarted
 
 ...
