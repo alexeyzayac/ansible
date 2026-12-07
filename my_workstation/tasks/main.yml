@@ -10,6 +10,10 @@
     tags:
       - system
       - cron
+  - import_tasks: 00-system/grub-initramfs.yml
+    tags:
+      - system
+      - grub
 
   # 01-configs
   - import_tasks: 01-configs/skel-dotfiles.yml

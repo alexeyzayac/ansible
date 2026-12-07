@@ -1,0 +1,13 @@
+---
+
+- name: Обновить конфигурацию GRUB
+  ansible.builtin.command: update-grub
+  changed_when: false
+
+- name: Обновить initramfs для всех установленных ядер
+  ansible.builtin.command: update-initramfs -u -k all
+  changed_when: false
+
+
+
+...

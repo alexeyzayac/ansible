@@ -12,6 +12,7 @@
       - sysstat
       - smartmontools
       - sshpass
+      - needrestart
     state: latest
 
 ...
